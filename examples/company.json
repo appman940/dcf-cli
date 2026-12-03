@@ -1,0 +1,41 @@
+
+{
+    "company_name": "Example Technologies Inc.",
+    "ticker": "EXMP",
+    "currency": "USD",
+    "units": "millions",
+    "financials": {
+        "base_revenue": 1000,
+        "base_nwc": 100,
+        "debt": 200,
+        "cash": 100,
+        "shares_outstanding": 10,
+        "market_share_price": 150
+    },
+    "projections": {
+        "revenue_growth_rates": [
+            0.15,
+            0.12,
+            0.10,
+            0.08,
+            0.05
+        ],
+        "ebitda_margin": 0.25,
+        "depreciation_rate": 0.05,
+        "capex_rate": 0.07,
+        "nwc_rate": 0.10,
+        "tax_rate": 0.25
+    },
+    "cost_of_capital": {
+        "risk_free_rate": 0.045,
+        "beta": 1.2,
+        "equity_risk_premium": 0.05,
+        "pretax_cost_of_debt": 0.06,
+        "equity_market_value": 1500,
+        "debt_market_value": 200
+    },
+    "terminal_value": {
+        "terminal_growth_rate": 0.025,
+        "exit_multiple": 12
+    }
+}

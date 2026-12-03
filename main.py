@@ -15,6 +15,13 @@ from dcf.reporting import (
     display_projections,
     display_valuation,
     export_valuation,
+    display_sensitivity,
+    display_scenarios,
+)
+
+from dcf.sensitivity import (
+    generate_sensitivity,
+    generate_scenarios,
 )
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,21 +42,36 @@ def build_parser() -> argparse.ArgumentParser:
 
     value_parser = subparsers.add_parser(
         "value",
-        help="Perform a discounted cash flow valuation.",
+        help="Perform a DCF valuation.",
     )
 
-    value_parser.add_argument(
-        "--file",
-        required=True,
-        help="Path to the company JSON assumptions file.",
+    sensitivity_parser = subparsers.add_parser(
+        "sensitivity",
+        help="Perform valuation sensitivity analysis.",
     )
 
-    value_parser.add_argument(
-        "--method",
-        choices=["gordon", "exit"],
-        default="gordon",
-        help="Terminal value method (default: gordon).",
+    scenario_parser = subparsers.add_parser(
+        "scenario",
+        help="Compare bear, base, and bull cases.",
     )
+
+    for subparser in (
+        value_parser,
+        sensitivity_parser,
+        scenario_parser,
+    ):
+        subparser.add_argument(
+            "--file",
+            required=True,
+            help="Path to the company JSON assumptions file.",
+        )
+
+        subparser.add_argument(
+            "--method",
+            choices=["gordon", "exit"],
+            default="gordon",
+            help="Terminal value method (default: gordon).",
+        )
 
     value_parser.add_argument(
         "--wacc",
@@ -84,6 +106,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Hide the detailed financial projection table.",
     )
 
+    sensitivity_parser.add_argument(
+        "--wacc-values",
+        type=float,
+        nargs="+",
+        default=None,
+        help="Custom WACC sensitivity values as decimals.",
+    )
+
+    sensitivity_parser.add_argument(
+        "--terminal-values",
+        type=float,
+        nargs="+",
+        default=None,
+        help="Custom terminal growth rates or exit multiples.",
+    )
+
     return parser
 
 def main(argv: list[str] | None = None) -> int:
@@ -96,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     error_console = Console(stderr=True)
 
     try:
+
         if args.command == "value":
 
             if args.method == "gordon" and args.multiple is not None:
@@ -108,7 +147,23 @@ def main(argv: list[str] | None = None) -> int:
                     "--growth requires the Gordon Growth method."
                 )
 
-            data = load_company_data(args.file)
+        data = load_company_data(args.file)
+
+        console.print()
+        console.print(
+            "DCF-CLI | Discounted Cash Flow Valuation",
+            style="bold cyan",
+        )
+
+        console.print(
+            f"{data['company_name']} ({data['ticker']})",
+            style="bold",
+            markup=False,
+        )
+
+        console.print()
+
+        if args.command == "value":
 
             result = value_company(
                 data=data,
@@ -118,21 +173,8 @@ def main(argv: list[str] | None = None) -> int:
                 multiple_override=args.multiple,
             )
 
-            console.print()
-            console.print(
-                "DCF-CLI | Discounted Cash Flow Valuation",
-                style="bold cyan",
-            )
-
-            console.print(
-                f"{data['company_name']} ({data['ticker']})",
-                style="bold",
-                markup=False,
-            )
-
-            console.print()
-
             if not args.summary_only:
+
                 projections = build_projections(data)
 
                 display_projections(
@@ -151,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
             )
 
             if args.export is not None:
+
                 output_path = export_valuation(
                     result=result,
                     file_path=args.export,
@@ -162,9 +205,38 @@ def main(argv: list[str] | None = None) -> int:
                     markup=False,
                 )
 
-            return 0
+        elif args.command == "sensitivity":
+
+            result = generate_sensitivity(
+                data=data,
+                method=args.method,
+                wacc_values=args.wacc_values,
+                terminal_values=args.terminal_values,
+            )
+
+            display_sensitivity(
+                result=result,
+                currency=data["currency"],
+                console=console,
+            )
+
+        elif args.command == "scenario":
+
+            scenarios = generate_scenarios(
+                data=data,
+                method=args.method,
+            )
+
+            display_scenarios(
+                scenarios=scenarios,
+                currency=data["currency"],
+                console=console,
+            )
+
+        return 0
 
     except (ValueError, OSError, OverflowError) as error:
+
         error_console.print(
             f"Error: {error}",
             style="bold red",
@@ -172,8 +244,6 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         return 1
-
-    return 0
 
 if __name__ == "__main__":
     raise SystemExit(main())

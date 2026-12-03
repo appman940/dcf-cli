@@ -3,7 +3,7 @@
 
 import csv
 from pathlib import Path
-
+from dcf.sensitivity import SensitivityResult, ScenarioResult
 from rich.console import Console
 from rich.table import Table
 
@@ -228,3 +228,155 @@ def export_valuation(
         writer.writerows(rows)
 
     return path
+
+def display_sensitivity(
+    result: SensitivityResult,
+    currency: str,
+    console: Console,
+) -> None:
+    """Display a valuation sensitivity matrix."""
+
+    terminal_label = (
+        "Terminal Growth"
+        if result.method == "gordon"
+        else "Exit Multiple"
+    )
+
+    table = Table(
+        title=(
+            f"Sensitivity Analysis: WACC vs. "
+            f"{terminal_label} ({currency}/share)"
+        ),
+        header_style="bold cyan",
+        show_lines=True,
+    )
+
+    table.add_column("WACC", style="bold")
+
+    for terminal in result.terminal_values:
+        label = (
+            f"{terminal:.2%}"
+            if result.method == "gordon"
+            else f"{terminal:.1f}x"
+        )
+
+        table.add_column(label, justify="right")
+
+    center_row = len(result.wacc_values) // 2
+    center_col = len(result.terminal_values) // 2
+
+    for i, wacc in enumerate(result.wacc_values):
+        cells = []
+
+        for j, price in enumerate(result.prices[i]):
+
+            if price is None:
+                cells.append("[dim]N/A[/dim]")
+
+            elif i == center_row and j == center_col:
+                cells.append(
+                    f"[bold cyan]{price:,.2f}[/bold cyan]"
+                )
+
+            else:
+                cells.append(f"{price:,.2f}")
+
+        table.add_row(
+            f"{wacc:.2%}",
+            *cells,
+        )
+
+    console.print(table)
+
+    console.print(
+        "N/A indicates invalid valuation assumptions.",
+        style="dim",
+    )
+
+def display_scenarios(
+    scenarios: list[ScenarioResult],
+    currency: str,
+    console: Console,
+) -> None:
+    """Display bear, base, and bull case valuations."""
+
+    table = Table(
+        title="Scenario Analysis",
+        header_style="bold cyan",
+        show_lines=True,
+    )
+
+    table.add_column("Metric")
+
+    for scenario in scenarios:
+        table.add_column(
+            scenario.name,
+            justify="right",
+        )
+
+    table.add_row(
+        "Revenue Growth Adjustment",
+        *[
+            f"{s.growth_adjustment:+.2%}"
+            for s in scenarios
+        ],
+    )
+
+    table.add_row(
+        "EBITDA Margin Adjustment",
+        *[
+            f"{s.margin_adjustment:+.2%}"
+            for s in scenarios
+        ],
+    )
+
+    table.add_row(
+        "WACC",
+        *[
+            f"{s.valuation.wacc:.2%}"
+            for s in scenarios
+        ],
+    )
+
+    table.add_row(
+        "Enterprise Value",
+        *[
+            f"{s.valuation.enterprise_value:,.2f}"
+            for s in scenarios
+        ],
+    )
+
+    table.add_row(
+        "Equity Value",
+        *[
+            f"{s.valuation.equity_value:,.2f}"
+            for s in scenarios
+        ],
+    )
+
+    table.add_row(
+        "Intrinsic Share Price",
+        *[
+            f"{currency} "
+            f"{s.valuation.intrinsic_share_price:,.2f}"
+            for s in scenarios
+        ],
+        style="bold",
+    )
+
+    table.add_row(
+        "Implied Upside / Downside",
+        *[
+            f"{s.valuation.implied_upside:+.2%}"
+            if s.valuation.implied_upside is not None
+            else "N/A"
+            for s in scenarios
+        ],
+    )
+
+    console.print(table)
+
+    console.print(
+        "Scenario adjustments are illustrative assumptions.",
+        style="dim",
+    )

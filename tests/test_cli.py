@@ -224,3 +224,78 @@ def test_incompatible_growth_flag(capsys):
 
     assert exit_code == 1
     assert "--growth requires" in captured.err
+
+
+def test_gordon_sensitivity_cli(capsys):
+    exit_code = main([
+        "sensitivity",
+        "--file", EXAMPLE_FILE,
+        "--method", "gordon",
+    ])
+
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "Sensitivity Analysis" in captured.out
+
+def test_exit_sensitivity_cli(capsys):
+    exit_code = main([
+        "sensitivity",
+        "--file", EXAMPLE_FILE,
+        "--method", "exit",
+    ])
+
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "Exit Multiple" in captured.out
+
+def test_custom_sensitivity_cli(capsys):
+    exit_code = main([
+        "sensitivity",
+        "--file", EXAMPLE_FILE,
+        "--wacc-values", "0.08", "0.10",
+        "--terminal-values", "0.02", "0.03",
+    ])
+
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "8.00%" in captured.out
+    assert "10.00%" in captured.out
+
+def test_sensitivity_invalid_combination_cli(capsys):
+    exit_code = main([
+        "sensitivity",
+        "--file", EXAMPLE_FILE,
+        "--wacc-values", "0.05",
+        "--terminal-values", "0.06",
+    ])
+
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "N/A" in captured.out
+
+def test_scenario_cli(capsys):
+    exit_code = main([
+        "scenario",
+        "--file", EXAMPLE_FILE,
+    ])
+
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "Scenario Analysis" in captured.out
+    assert "Bear" in captured.out
+    assert "Base" in captured.out
+    assert "Bull" in captured.out
+
+def test_exit_scenario_cli():
+    exit_code = main([
+        "scenario",
+        "--file", EXAMPLE_FILE,
+        "--method", "exit",
+    ])
+
+    assert exit_code == 0
